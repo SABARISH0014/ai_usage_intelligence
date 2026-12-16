@@ -1,0 +1,553 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny all reads/writes by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedOwner() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'sabarish.0014@gmail.com';
+    }
+
+    function isOwner(userId) {
+      return isVerifiedOwner() && request.auth.uid == userId;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidOptionalNumber(data, key) {
+      return !(key in data) || (data[key] is number);
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'onboardingCompleted', 'demoModeEnabled', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'onboardingCompleted', 'demoModeEnabled', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && isValidString(data.email, 3, 254)
+        && data.email == request.auth.token.email
+        && isValidOptionalString(data, 'displayName', 120)
+        && data.onboardingCompleted is bool
+        && data.demoModeEnabled is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProviderConnection(data, userId) {
+      return data.keys().hasAll(['ownerId', 'providerId', 'category', 'status', 'authMethod', 'health', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'providerId', 'category', 'status', 'authMethod', 'health', 'lastSyncAt', 'errorMessage', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && isValidId(data.providerId)
+        && data.category in ['subscription', 'api', 'both']
+        && data.status in ['not_connected', 'connected', 'auth_required', 'permission_insufficient', 'unsupported_usage_endpoint', 'sync_failed', 'temporarily_unavailable']
+        && isValidString(data.authMethod, 1, 64)
+        && data.health in ['healthy', 'degraded', 'error', 'unknown']
+        && isValidOptionalString(data, 'lastSyncAt', 64)
+        && isValidOptionalString(data, 'errorMessage', 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSubscription(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'providerId', 'subscriptionName', 'plan', 'price', 'currency',
+          'billingCycle', 'measurementType', 'quotaSupported', 'resetSchedule',
+          'resetSource', 'status', 'dataSource', 'verificationStatus', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'providerId', 'subscriptionName', 'plan', 'price', 'currency',
+          'billingCycle', 'startDate', 'renewalDate', 'measurementType', 'usageQuota',
+          'consumedQuota', 'quotaSupported', 'usageRestrictions', 'resetSchedule',
+          'nextResetAt', 'resetSource', 'status', 'dataSource', 'verificationStatus',
+          'lastUpdatedIso', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && isValidId(data.providerId)
+        && isValidString(data.subscriptionName, 1, 100)
+        && isValidString(data.plan, 1, 100)
+        && data.price is number && data.price >= 0
+        && isValidString(data.currency, 3, 6)
+        && data.billingCycle in ['monthly', 'yearly', 'weekly', 'custom']
+        && isValidOptionalString(data, 'startDate', 64)
+        && isValidOptionalString(data, 'renewalDate', 64)
+        && data.measurementType in ['messages', 'tokens', 'requests', 'credits', 'model_specific', 'custom']
+        && isValidOptionalNumber(data, 'usageQuota')
+        && isValidOptionalNumber(data, 'consumedQuota')
+        && data.quotaSupported is bool
+        && isValidOptionalString(data, 'usageRestrictions', 500)
+        && data.resetSchedule in ['rolling_3h', 'rolling_5h', 'daily', 'weekly', 'monthly', 'custom', 'unknown']
+        && isValidOptionalString(data, 'nextResetAt', 64)
+        && data.resetSource in ['official', 'manual', 'unavailable']
+        && data.status in ['active', 'paused', 'cancelled', 'stale']
+        && isValidString(data.dataSource, 1, 100)
+        && data.verificationStatus in ['official_provider_data', 'locally_calculated', 'manually_entered', 'estimated', 'unavailable']
+        && isValidOptionalString(data, 'lastUpdatedIso', 64)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSubscriptionUsage(data, userId) {
+      return data.keys().hasAll(['ownerId', 'subscriptionId', 'providerId', 'amount', 'measurementType', 'recordedAtIso', 'dataSource', 'verificationStatus', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'subscriptionId', 'providerId', 'model', 'amount', 'measurementType', 'recordedAtIso', 'dataSource', 'verificationStatus', 'createdAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && isValidId(data.subscriptionId)
+        && isValidId(data.providerId)
+        && isValidOptionalString(data, 'model', 100)
+        && data.amount is number && data.amount >= 0
+        && data.measurementType in ['messages', 'tokens', 'requests', 'credits', 'model_specific', 'custom']
+        && isValidString(data.recordedAtIso, 1, 64)
+        && isValidString(data.dataSource, 1, 100)
+        && data.verificationStatus in ['official_provider_data', 'locally_calculated', 'manually_entered', 'estimated', 'unavailable']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidApiAccount(data, userId) {
+      return data.keys().hasAll(['ownerId', 'providerId', 'accountName', 'credentialId', 'maskedKey', 'keyType', 'credentialStatus', 'syncFrequency', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'providerId', 'accountName', 'credentialId', 'maskedKey', 'keyType', 'orgOrProjectId', 'credentialStatus', 'syncFrequency', 'lastValidatedIso', 'lastSyncIso', 'lastSyncStatus', 'balanceAmount', 'balanceCurrency', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && isValidId(data.providerId)
+        && isValidString(data.accountName, 1, 100)
+        && isValidId(data.credentialId)
+        && isValidString(data.maskedKey, 4, 64)
+        && data.keyType in ['admin', 'standard', 'management', 'oauth']
+        && isValidOptionalString(data, 'orgOrProjectId', 128)
+        && data.credentialStatus in ['valid', 'invalid', 'revoked', 'insufficient_scope', 'unverified']
+        && data.syncFrequency in ['15m', '30m', '1h', '6h', 'daily', 'manual']
+        && isValidOptionalString(data, 'lastValidatedIso', 64)
+        && isValidOptionalString(data, 'lastSyncIso', 64)
+        && isValidOptionalString(data, 'lastSyncStatus', 64)
+        && isValidOptionalNumber(data, 'balanceAmount')
+        && isValidOptionalString(data, 'balanceCurrency', 8)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidApiUsageRecord(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'accountId', 'providerId', 'model', 'sourceRecordId', 'reportingPeriod',
+          'dateIso', 'requests', 'inputTokens', 'outputTokens', 'totalTokens', 'costUsd',
+          'costType', 'dataSource', 'verificationStatus', 'retrievedAtIso', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'accountId', 'providerId', 'model', 'sourceRecordId', 'reportingPeriod',
+          'dateIso', 'requests', 'failedRequests', 'inputTokens', 'outputTokens', 'cachedTokens',
+          'reasoningTokens', 'totalTokens', 'avgLatencyMs', 'costUsd', 'costType', 'dataSource',
+          'verificationStatus', 'retrievedAtIso', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && isValidId(data.accountId)
+        && isValidId(data.providerId)
+        && isValidString(data.model, 1, 120)
+        && isValidString(data.sourceRecordId, 1, 180)
+        && isValidString(data.reportingPeriod, 1, 64)
+        && isValidString(data.dateIso, 1, 64)
+        && data.requests is number && data.requests >= 0
+        && isValidOptionalNumber(data, 'failedRequests')
+        && data.inputTokens is number && data.inputTokens >= 0
+        && data.outputTokens is number && data.outputTokens >= 0
+        && isValidOptionalNumber(data, 'cachedTokens')
+        && isValidOptionalNumber(data, 'reasoningTokens')
+        && data.totalTokens is number && data.totalTokens >= 0
+        && isValidOptionalNumber(data, 'avgLatencyMs')
+        && data.costUsd is number && data.costUsd >= 0
+        && data.costType in ['actual_billed', 'estimated_token_cost', 'unavailable']
+        && isValidString(data.dataSource, 1, 100)
+        && data.verificationStatus in ['official_provider_data', 'locally_calculated', 'manually_entered', 'estimated', 'unavailable']
+        && isValidString(data.retrievedAtIso, 1, 64)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidApiRequestLog(data, userId) {
+      return data.keys().hasAll(['ownerId', 'accountId', 'providerId', 'model', 'timestampIso', 'inputTokens', 'outputTokens', 'totalTokens', 'durationMs', 'status', 'costUsd', 'detailedLogged', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'accountId', 'providerId', 'model', 'timestampIso', 'inputTokens', 'outputTokens', 'cachedTokens', 'totalTokens', 'durationMs', 'status', 'costUsd', 'errorMessage', 'detailedLogged', 'createdAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && isValidId(data.accountId)
+        && isValidId(data.providerId)
+        && isValidString(data.model, 1, 120)
+        && isValidString(data.timestampIso, 1, 64)
+        && data.inputTokens is number && data.inputTokens >= 0
+        && data.outputTokens is number && data.outputTokens >= 0
+        && isValidOptionalNumber(data, 'cachedTokens')
+        && data.totalTokens is number && data.totalTokens >= 0
+        && data.durationMs is number && data.durationMs >= 0
+        && data.status in ['success', 'error']
+        && data.costUsd is number && data.costUsd >= 0
+        && isValidOptionalString(data, 'errorMessage', 400)
+        && data.detailedLogged is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidUsageSnapshot(data, userId) {
+      return data.keys().hasAll(['ownerId', 'providerId', 'endpoint', 'retrievedAtIso', 'summaryJson', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'providerId', 'accountId', 'endpoint', 'retrievedAtIso', 'summaryJson', 'createdAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && isValidId(data.providerId)
+        && isValidOptionalString(data, 'accountId', 128)
+        && isValidString(data.endpoint, 1, 200)
+        && isValidString(data.retrievedAtIso, 1, 64)
+        && isValidString(data.summaryJson, 1, 8000)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCostRecord(data, userId) {
+      return data.keys().hasAll(['ownerId', 'providerId', 'category', 'amount', 'currency', 'dateIso', 'costType', 'verificationStatus', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'providerId', 'category', 'model', 'amount', 'currency', 'dateIso', 'costType', 'sourceRecordId', 'verificationStatus', 'createdAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && isValidId(data.providerId)
+        && data.category in ['subscription', 'api']
+        && isValidOptionalString(data, 'model', 120)
+        && data.amount is number && data.amount >= 0
+        && isValidString(data.currency, 3, 6)
+        && isValidString(data.dateIso, 1, 64)
+        && data.costType in ['actual_billed', 'estimated_token_cost', 'manual_payment']
+        && isValidOptionalString(data, 'sourceRecordId', 180)
+        && data.verificationStatus in ['official_provider_data', 'locally_calculated', 'manually_entered', 'estimated', 'unavailable']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPricingConfig(data, userId) {
+      return data.keys().hasAll(['ownerId', 'providerId', 'model', 'inputPricePerMillion', 'outputPricePerMillion', 'currency', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'providerId', 'model', 'inputPricePerMillion', 'outputPricePerMillion', 'cachedPricePerMillion', 'currency', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && isValidString(data.providerId, 1, 64)
+        && isValidString(data.model, 1, 120)
+        && data.inputPricePerMillion is number && data.inputPricePerMillion >= 0
+        && data.outputPricePerMillion is number && data.outputPricePerMillion >= 0
+        && isValidOptionalNumber(data, 'cachedPricePerMillion')
+        && isValidString(data.currency, 3, 6)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSyncJob(data, userId) {
+      return data.keys().hasAll(['ownerId', 'accountId', 'providerId', 'frequency', 'enabled', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'accountId', 'providerId', 'frequency', 'enabled', 'nextRunIso', 'lastRunIso', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && isValidString(data.accountId, 1, 128)
+        && isValidString(data.providerId, 1, 64)
+        && data.frequency in ['15m', '30m', '1h', '6h', 'daily', 'manual']
+        && data.enabled is bool
+        && isValidOptionalString(data, 'nextRunIso', 64)
+        && isValidOptionalString(data, 'lastRunIso', 64)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSyncHistory(data, userId) {
+      return data.keys().hasAll(['ownerId', 'providerId', 'startedAtIso', 'durationMs', 'recordsRetrieved', 'result', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'providerId', 'accountId', 'startedAtIso', 'durationMs', 'recordsRetrieved', 'result', 'errorMessage', 'nextSyncIso', 'createdAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && isValidString(data.providerId, 1, 64)
+        && isValidOptionalString(data, 'accountId', 128)
+        && isValidString(data.startedAtIso, 1, 64)
+        && data.durationMs is number && data.durationMs >= 0
+        && data.recordsRetrieved is number && data.recordsRetrieved >= 0
+        && data.result in ['success', 'partial', 'unsupported', 'failed']
+        && isValidOptionalString(data, 'errorMessage', 500)
+        && isValidOptionalString(data, 'nextSyncIso', 64)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidNotification(data, userId) {
+      return data.keys().hasAll(['ownerId', 'type', 'severity', 'title', 'message', 'read', 'timestampIso', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'type', 'severity', 'title', 'message', 'providerId', 'read', 'timestampIso', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.type in ['quota_threshold', 'quota_exhausted', 'budget_alert', 'api_spike', 'renewal_upcoming', 'auth_failure', 'sync_failed', 'credential_revoked']
+        && data.severity in ['info', 'warning', 'critical']
+        && isValidString(data.title, 1, 160)
+        && isValidString(data.message, 1, 500)
+        && isValidOptionalString(data, 'providerId', 64)
+        && data.read is bool
+        && isValidString(data.timestampIso, 1, 64)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBudgetConfig(data, userId) {
+      return data.keys().hasAll(['ownerId', 'monthlyApiBudget', 'monthlySubscriptionBudget', 'combinedMonthlyBudget', 'currency', 'alertAt70', 'alertAt80', 'alertAt90', 'alertAt100', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'monthlyApiBudget', 'monthlySubscriptionBudget', 'combinedMonthlyBudget', 'currency', 'alertAt70', 'alertAt80', 'alertAt90', 'alertAt100', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.monthlyApiBudget is number && data.monthlyApiBudget >= 0
+        && data.monthlySubscriptionBudget is number && data.monthlySubscriptionBudget >= 0
+        && data.combinedMonthlyBudget is number && data.combinedMonthlyBudget >= 0
+        && isValidString(data.currency, 3, 6)
+        && data.alertAt70 is bool
+        && data.alertAt80 is bool
+        && data.alertAt90 is bool
+        && data.alertAt100 is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserSettings(data, userId) {
+      return data.keys().hasAll(['ownerId', 'currency', 'timezone', 'theme', 'dateFormat', 'defaultSyncFrequency', 'proxyEnabled', 'detailedProxyLogging', 'quotaAlertThresholdPct', 'renewalReminderDays', 'accessProtectionEnabled', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'currency', 'timezone', 'theme', 'dateFormat', 'defaultSyncFrequency', 'proxyEnabled', 'detailedProxyLogging', 'quotaAlertThresholdPct', 'renewalReminderDays', 'accessProtectionEnabled', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && isValidString(data.currency, 3, 6)
+        && isValidString(data.timezone, 1, 64)
+        && data.theme in ['dark', 'light']
+        && data.dateFormat in ['MMM d, yyyy', 'yyyy-MM-dd', 'dd/MM/yyyy', 'MM/dd/yyyy']
+        && data.defaultSyncFrequency in ['15m', '30m', '1h', '6h', 'daily', 'manual']
+        && data.proxyEnabled is bool
+        && data.detailedProxyLogging is bool
+        && data.quotaAlertThresholdPct is number && data.quotaAlertThresholdPct >= 1 && data.quotaAlertThresholdPct <= 100
+        && data.renewalReminderDays is number && data.renewalReminderDays >= 1 && data.renewalReminderDays <= 90
+        && data.accessProtectionEnabled is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId) && isOwner(userId) && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isOwner(userId) && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'onboardingCompleted', 'demoModeEnabled', 'updatedAt']);
+      allow delete: if false;
+
+      match /providerConnections/{connectionId} {
+        allow get: if isValidId(userId) && isValidId(connectionId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(connectionId) && isOwner(userId)
+          && isValidProviderConnection(incoming(), userId)
+          && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(connectionId) && isOwner(userId)
+          && isValidProviderConnection(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().providerId == existing().providerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['category', 'status', 'authMethod', 'health', 'lastSyncAt', 'errorMessage', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(connectionId) && isOwner(userId);
+      }
+
+      match /subscriptions/{subscriptionId} {
+        allow get: if isValidId(userId) && isValidId(subscriptionId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(subscriptionId) && isOwner(userId)
+          && isValidSubscription(incoming(), userId)
+          && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(subscriptionId) && isOwner(userId)
+          && isValidSubscription(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().providerId == existing().providerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'subscriptionName', 'plan', 'price', 'currency', 'billingCycle', 'startDate',
+            'renewalDate', 'measurementType', 'usageQuota', 'consumedQuota', 'quotaSupported',
+            'usageRestrictions', 'resetSchedule', 'nextResetAt', 'resetSource', 'status',
+            'dataSource', 'verificationStatus', 'lastUpdatedIso', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(subscriptionId) && isOwner(userId);
+      }
+
+      match /subscriptionUsage/{usageId} {
+        allow get: if isValidId(userId) && isValidId(usageId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(usageId) && isOwner(userId)
+          && isValidSubscriptionUsage(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(usageId) && isOwner(userId);
+      }
+
+      match /apiAccounts/{accountId} {
+        allow get: if isValidId(userId) && isValidId(accountId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(accountId) && isOwner(userId)
+          && isValidApiAccount(incoming(), userId)
+          && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(accountId) && isOwner(userId)
+          && isValidApiAccount(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().providerId == existing().providerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'accountName', 'credentialId', 'maskedKey', 'keyType', 'orgOrProjectId',
+            'credentialStatus', 'syncFrequency', 'lastValidatedIso', 'lastSyncIso',
+            'lastSyncStatus', 'balanceAmount', 'balanceCurrency', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(accountId) && isOwner(userId);
+      }
+
+      match /apiUsage/{usageId} {
+        allow get: if isValidId(userId) && isValidId(usageId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(usageId) && isOwner(userId)
+          && isValidApiUsageRecord(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(usageId) && isOwner(userId);
+      }
+
+      match /apiRequestLogs/{logId} {
+        allow get: if isValidId(userId) && isValidId(logId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(logId) && isOwner(userId)
+          && isValidApiRequestLog(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(logId) && isOwner(userId);
+      }
+
+      match /usageSnapshots/{snapshotId} {
+        allow get: if isValidId(userId) && isValidId(snapshotId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(snapshotId) && isOwner(userId)
+          && isValidUsageSnapshot(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(snapshotId) && isOwner(userId);
+      }
+
+      match /costRecords/{costId} {
+        allow get: if isValidId(userId) && isValidId(costId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(costId) && isOwner(userId)
+          && isValidCostRecord(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(costId) && isOwner(userId);
+      }
+
+      match /pricingConfigurations/{pricingId} {
+        allow get: if isValidId(userId) && isValidId(pricingId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(pricingId) && isOwner(userId)
+          && isValidPricingConfig(incoming(), userId)
+          && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(pricingId) && isOwner(userId)
+          && isValidPricingConfig(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['providerId', 'model', 'inputPricePerMillion', 'outputPricePerMillion', 'cachedPricePerMillion', 'currency', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(pricingId) && isOwner(userId);
+      }
+
+      match /syncJobs/{jobId} {
+        allow get: if isValidId(userId) && isValidId(jobId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(jobId) && isOwner(userId)
+          && isValidSyncJob(incoming(), userId)
+          && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(jobId) && isOwner(userId)
+          && isValidSyncJob(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['frequency', 'enabled', 'nextRunIso', 'lastRunIso', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(jobId) && isOwner(userId);
+      }
+
+      match /syncHistory/{historyId} {
+        allow get: if isValidId(userId) && isValidId(historyId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(historyId) && isOwner(userId)
+          && isValidSyncHistory(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(historyId) && isOwner(userId);
+      }
+
+      match /notifications/{notificationId} {
+        allow get: if isValidId(userId) && isValidId(notificationId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(notificationId) && isOwner(userId)
+          && isValidNotification(incoming(), userId)
+          && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(notificationId) && isOwner(userId)
+          && isValidNotification(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['read', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(notificationId) && isOwner(userId);
+      }
+
+      match /budgets/{budgetId} {
+        allow get: if isValidId(userId) && isValidId(budgetId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(budgetId) && isOwner(userId)
+          && isValidBudgetConfig(incoming(), userId)
+          && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(budgetId) && isOwner(userId)
+          && isValidBudgetConfig(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'monthlyApiBudget', 'monthlySubscriptionBudget', 'combinedMonthlyBudget',
+            'currency', 'alertAt70', 'alertAt80', 'alertAt90', 'alertAt100', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(budgetId) && isOwner(userId);
+      }
+
+      match /settings/{settingId} {
+        allow get: if isValidId(userId) && isValidId(settingId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(settingId) && isOwner(userId)
+          && isValidUserSettings(incoming(), userId)
+          && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(settingId) && isOwner(userId)
+          && isValidUserSettings(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'currency', 'timezone', 'theme', 'dateFormat', 'defaultSyncFrequency',
+            'proxyEnabled', 'detailedProxyLogging', 'quotaAlertThresholdPct',
+            'renewalReminderDays', 'accessProtectionEnabled', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(settingId) && isOwner(userId);
+      }
+    }
+  }
+}

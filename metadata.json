@@ -1,0 +1,6 @@
+{
+  "name": "AI Usage Intelligence",
+  "description": "All Your AI Accounts. One Intelligent Dashboard. Centralized personal AI subscription and developer API usage, token, and cost intelligence platform.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

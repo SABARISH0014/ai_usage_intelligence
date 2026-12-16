@@ -1,0 +1,368 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated owner profile and onboarding state.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "onboardingCompleted": { "type": "boolean" },
+        "demoModeEnabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "onboardingCompleted", "demoModeEnabled", "createdAt", "updatedAt"]
+    },
+    "ProviderConnection": {
+      "title": "ProviderConnection",
+      "description": "Connection status and metadata for an AI subscription or developer provider.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "providerId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "enum": ["subscription", "api", "both"] },
+        "status": { "type": "string", "enum": ["not_connected", "connected", "auth_required", "permission_insufficient", "unsupported_usage_endpoint", "sync_failed", "temporarily_unavailable"] },
+        "authMethod": { "type": "string", "maxLength": 64 },
+        "health": { "type": "string", "enum": ["healthy", "degraded", "error", "unknown"] },
+        "lastSyncAt": { "type": "string", "maxLength": 64 },
+        "errorMessage": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "providerId", "category", "status", "authMethod", "health", "createdAt", "updatedAt"]
+    },
+    "Subscription": {
+      "title": "Subscription",
+      "description": "Consumer AI subscription plan, billing, quota, and reset configuration.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "providerId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "subscriptionName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "plan": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "price": { "type": "number" },
+        "currency": { "type": "string", "minLength": 3, "maxLength": 6 },
+        "billingCycle": { "type": "string", "enum": ["monthly", "yearly", "weekly", "custom"] },
+        "startDate": { "type": "string", "maxLength": 64 },
+        "renewalDate": { "type": "string", "maxLength": 64 },
+        "measurementType": { "type": "string", "enum": ["messages", "tokens", "requests", "credits", "model_specific", "custom"] },
+        "usageQuota": { "type": "number" },
+        "consumedQuota": { "type": "number" },
+        "quotaSupported": { "type": "boolean" },
+        "usageRestrictions": { "type": "string", "maxLength": 500 },
+        "resetSchedule": { "type": "string", "enum": ["rolling_3h", "rolling_5h", "daily", "weekly", "monthly", "custom", "unknown"] },
+        "nextResetAt": { "type": "string", "maxLength": 64 },
+        "resetSource": { "type": "string", "enum": ["official", "manual", "unavailable"] },
+        "status": { "type": "string", "enum": ["active", "paused", "cancelled", "stale"] },
+        "dataSource": { "type": "string", "maxLength": 100 },
+        "verificationStatus": { "type": "string", "enum": ["official_provider_data", "locally_calculated", "manually_entered", "estimated", "unavailable"] },
+        "lastUpdatedIso": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "providerId", "subscriptionName", "plan", "price", "currency", "billingCycle", "measurementType", "quotaSupported", "resetSchedule", "resetSource", "status", "dataSource", "verificationStatus", "createdAt", "updatedAt"]
+    },
+    "SubscriptionUsage": {
+      "title": "SubscriptionUsage",
+      "description": "Logged or synced subscription quota usage events.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "subscriptionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "providerId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "model": { "type": "string", "maxLength": 100 },
+        "amount": { "type": "number" },
+        "measurementType": { "type": "string", "enum": ["messages", "tokens", "requests", "credits", "model_specific", "custom"] },
+        "recordedAtIso": { "type": "string", "maxLength": 64 },
+        "dataSource": { "type": "string", "maxLength": 100 },
+        "verificationStatus": { "type": "string", "enum": ["official_provider_data", "locally_calculated", "manually_entered", "estimated", "unavailable"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "subscriptionId", "providerId", "amount", "measurementType", "recordedAtIso", "dataSource", "verificationStatus", "createdAt"]
+    },
+    "ApiAccount": {
+      "title": "ApiAccount",
+      "description": "Developer API account metadata (never stores plaintext secrets).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "providerId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "accountName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "credentialId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "maskedKey": { "type": "string", "minLength": 4, "maxLength": 64 },
+        "keyType": { "type": "string", "enum": ["admin", "standard", "management", "oauth"] },
+        "orgOrProjectId": { "type": "string", "maxLength": 128 },
+        "credentialStatus": { "type": "string", "enum": ["valid", "invalid", "revoked", "insufficient_scope", "unverified"] },
+        "syncFrequency": { "type": "string", "enum": ["15m", "30m", "1h", "6h", "daily", "manual"] },
+        "lastValidatedIso": { "type": "string", "maxLength": 64 },
+        "lastSyncIso": { "type": "string", "maxLength": 64 },
+        "lastSyncStatus": { "type": "string", "maxLength": 64 },
+        "balanceAmount": { "type": "number" },
+        "balanceCurrency": { "type": "string", "maxLength": 8 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "providerId", "accountName", "credentialId", "maskedKey", "keyType", "credentialStatus", "syncFrequency", "createdAt", "updatedAt"]
+    },
+    "ApiUsageRecord": {
+      "title": "ApiUsageRecord",
+      "description": "Normalized API token and request usage record.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "accountId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "providerId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "model": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "sourceRecordId": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "reportingPeriod": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "dateIso": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "requests": { "type": "number" },
+        "failedRequests": { "type": "number" },
+        "inputTokens": { "type": "number" },
+        "outputTokens": { "type": "number" },
+        "cachedTokens": { "type": "number" },
+        "reasoningTokens": { "type": "number" },
+        "totalTokens": { "type": "number" },
+        "avgLatencyMs": { "type": "number" },
+        "costUsd": { "type": "number" },
+        "costType": { "type": "string", "enum": ["actual_billed", "estimated_token_cost", "unavailable"] },
+        "dataSource": { "type": "string", "maxLength": 100 },
+        "verificationStatus": { "type": "string", "enum": ["official_provider_data", "locally_calculated", "manually_entered", "estimated", "unavailable"] },
+        "retrievedAtIso": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "accountId", "providerId", "model", "sourceRecordId", "reportingPeriod", "dateIso", "requests", "inputTokens", "outputTokens", "totalTokens", "costUsd", "costType", "dataSource", "verificationStatus", "retrievedAtIso", "createdAt"]
+    },
+    "ApiRequestLog": {
+      "title": "ApiRequestLog",
+      "description": "Individual request log captured via the optional Universal AI API Proxy.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "accountId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "providerId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "model": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "timestampIso": { "type": "string", "maxLength": 64 },
+        "inputTokens": { "type": "number" },
+        "outputTokens": { "type": "number" },
+        "cachedTokens": { "type": "number" },
+        "totalTokens": { "type": "number" },
+        "durationMs": { "type": "number" },
+        "status": { "type": "string", "enum": ["success", "error"] },
+        "costUsd": { "type": "number" },
+        "errorMessage": { "type": "string", "maxLength": 400 },
+        "detailedLogged": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "accountId", "providerId", "model", "timestampIso", "inputTokens", "outputTokens", "totalTokens", "durationMs", "status", "costUsd", "detailedLogged", "createdAt"]
+    },
+    "UsageSnapshot": {
+      "title": "UsageSnapshot",
+      "description": "Immutable raw provider synchronization snapshot.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "providerId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "accountId": { "type": "string", "maxLength": 128 },
+        "endpoint": { "type": "string", "maxLength": 200 },
+        "retrievedAtIso": { "type": "string", "maxLength": 64 },
+        "summaryJson": { "type": "string", "maxLength": 8000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "providerId", "endpoint", "retrievedAtIso", "summaryJson", "createdAt"]
+    },
+    "CostRecord": {
+      "title": "CostRecord",
+      "description": "Financial expenditure entry for either API or subscription spend.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "providerId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "enum": ["subscription", "api"] },
+        "model": { "type": "string", "maxLength": 120 },
+        "amount": { "type": "number" },
+        "currency": { "type": "string", "minLength": 3, "maxLength": 6 },
+        "dateIso": { "type": "string", "maxLength": 64 },
+        "costType": { "type": "string", "enum": ["actual_billed", "estimated_token_cost", "manual_payment"] },
+        "sourceRecordId": { "type": "string", "maxLength": 180 },
+        "verificationStatus": { "type": "string", "enum": ["official_provider_data", "locally_calculated", "manually_entered", "estimated", "unavailable"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "providerId", "category", "amount", "currency", "dateIso", "costType", "verificationStatus", "createdAt"]
+    },
+    "PricingConfiguration": {
+      "title": "PricingConfiguration",
+      "description": "Per-million-token pricing table entry for local cost estimation.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "providerId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "model": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "inputPricePerMillion": { "type": "number" },
+        "outputPricePerMillion": { "type": "number" },
+        "cachedPricePerMillion": { "type": "number" },
+        "currency": { "type": "string", "minLength": 3, "maxLength": 6 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "providerId", "model", "inputPricePerMillion", "outputPricePerMillion", "currency", "createdAt", "updatedAt"]
+    },
+    "SyncJob": {
+      "title": "SyncJob",
+      "description": "Scheduled synchronization configuration per account.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "accountId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "providerId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "frequency": { "type": "string", "enum": ["15m", "30m", "1h", "6h", "daily", "manual"] },
+        "enabled": { "type": "boolean" },
+        "nextRunIso": { "type": "string", "maxLength": 64 },
+        "lastRunIso": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "accountId", "providerId", "frequency", "enabled", "createdAt", "updatedAt"]
+    },
+    "SyncHistoryRecord": {
+      "title": "SyncHistoryRecord",
+      "description": "Execution log for synchronization runs.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "providerId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "accountId": { "type": "string", "maxLength": 128 },
+        "startedAtIso": { "type": "string", "maxLength": 64 },
+        "durationMs": { "type": "number" },
+        "recordsRetrieved": { "type": "number" },
+        "result": { "type": "string", "enum": ["success", "partial", "unsupported", "failed"] },
+        "errorMessage": { "type": "string", "maxLength": 500 },
+        "nextSyncIso": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "providerId", "startedAtIso", "durationMs", "recordsRetrieved", "result", "createdAt"]
+    },
+    "NotificationItem": {
+      "title": "NotificationItem",
+      "description": "System, budget, quota, and synchronization alert.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["quota_threshold", "quota_exhausted", "budget_alert", "api_spike", "renewal_upcoming", "auth_failure", "sync_failed", "credential_revoked"] },
+        "severity": { "type": "string", "enum": ["info", "warning", "critical"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "providerId": { "type": "string", "maxLength": 64 },
+        "read": { "type": "boolean" },
+        "timestampIso": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "type", "severity", "title", "message", "read", "timestampIso", "createdAt", "updatedAt"]
+    },
+    "BudgetConfig": {
+      "title": "BudgetConfig",
+      "description": "Monthly AI expenditure budget and alert thresholds.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "monthlyApiBudget": { "type": "number" },
+        "monthlySubscriptionBudget": { "type": "number" },
+        "combinedMonthlyBudget": { "type": "number" },
+        "currency": { "type": "string", "minLength": 3, "maxLength": 6 },
+        "alertAt70": { "type": "boolean" },
+        "alertAt80": { "type": "boolean" },
+        "alertAt90": { "type": "boolean" },
+        "alertAt100": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "monthlyApiBudget", "monthlySubscriptionBudget", "combinedMonthlyBudget", "currency", "alertAt70", "alertAt80", "alertAt90", "alertAt100", "createdAt", "updatedAt"]
+    },
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "Personalization, proxy, schedule, and security preferences.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "currency": { "type": "string", "minLength": 3, "maxLength": 6 },
+        "timezone": { "type": "string", "maxLength": 64 },
+        "theme": { "type": "string", "enum": ["dark", "light"] },
+        "dateFormat": { "type": "string", "enum": ["MMM d, yyyy", "yyyy-MM-dd", "dd/MM/yyyy", "MM/dd/yyyy"] },
+        "defaultSyncFrequency": { "type": "string", "enum": ["15m", "30m", "1h", "6h", "daily", "manual"] },
+        "proxyEnabled": { "type": "boolean" },
+        "detailedProxyLogging": { "type": "boolean" },
+        "quotaAlertThresholdPct": { "type": "number" },
+        "renewalReminderDays": { "type": "number" },
+        "accessProtectionEnabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "currency", "timezone", "theme", "dateFormat", "defaultSyncFrequency", "proxyEnabled", "detailedProxyLogging", "quotaAlertThresholdPct", "renewalReminderDays", "accessProtectionEnabled", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner user profile document."
+    },
+    "/users/{userId}/providerConnections/{connectionId}": {
+      "schema": { "$ref": "#/entities/ProviderConnection" },
+      "description": "Provider connection status documents."
+    },
+    "/users/{userId}/subscriptions/{subscriptionId}": {
+      "schema": { "$ref": "#/entities/Subscription" },
+      "description": "Consumer AI subscription records."
+    },
+    "/users/{userId}/subscriptionUsage/{usageId}": {
+      "schema": { "$ref": "#/entities/SubscriptionUsage" },
+      "description": "Consumer AI subscription usage log records."
+    },
+    "/users/{userId}/apiAccounts/{accountId}": {
+      "schema": { "$ref": "#/entities/ApiAccount" },
+      "description": "Developer API account metadata records (secrets stored strictly in server encrypted vault)."
+    },
+    "/users/{userId}/apiUsage/{usageId}": {
+      "schema": { "$ref": "#/entities/ApiUsageRecord" },
+      "description": "Normalized API usage records."
+    },
+    "/users/{userId}/apiRequestLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ApiRequestLog" },
+      "description": "Universal AI API Proxy request logs."
+    },
+    "/users/{userId}/usageSnapshots/{snapshotId}": {
+      "schema": { "$ref": "#/entities/UsageSnapshot" },
+      "description": "Immutable raw provider sync snapshots."
+    },
+    "/users/{userId}/costRecords/{costId}": {
+      "schema": { "$ref": "#/entities/CostRecord" },
+      "description": "Financial cost records for subscriptions and APIs."
+    },
+    "/users/{userId}/pricingConfigurations/{pricingId}": {
+      "schema": { "$ref": "#/entities/PricingConfiguration" },
+      "description": "Custom model pricing configuration entries."
+    },
+    "/users/{userId}/syncJobs/{jobId}": {
+      "schema": { "$ref": "#/entities/SyncJob" },
+      "description": "Scheduled background synchronization job definitions."
+    },
+    "/users/{userId}/syncHistory/{historyId}": {
+      "schema": { "$ref": "#/entities/SyncHistoryRecord" },
+      "description": "Synchronization execution history."
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/NotificationItem" },
+      "description": "Alerts and notifications."
+    },
+    "/users/{userId}/budgets/{budgetId}": {
+      "schema": { "$ref": "#/entities/BudgetConfig" },
+      "description": "Monthly AI budget configuration."
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "Application personalization and security settings."
+    }
+  }
+}
